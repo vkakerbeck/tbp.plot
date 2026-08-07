@@ -691,6 +691,7 @@ class HypSpaceWidgetOps:
             widget = self.models_loader.create_model(graph_id=target_id).clone(
                 deep=True
             )
+            widget.point_size(6)
 
             rot = Rotation.from_quat(np.array(target_rot), scalar_first=True)
             widget.vertices = rotate_about_pivot(
@@ -761,7 +762,7 @@ class HypSpaceWidgetOps:
         rot = Rotation.from_quat(np.array(target_rot), scalar_first=True)
         rotated_locations = rotate_about_pivot(rot, np.array(locations), _DEFAULT_PIVOT)
 
-        pts = Points(rotated_locations, r=6, c=COLOR_PALETTE["Secondary"])
+        pts = Points(rotated_locations, r=10, c=COLOR_PALETTE["Secondary"])
 
         if hyp_color_button == "Evidence":
             pts.cmap("viridis", evidences, vmin=0.0)
@@ -1161,9 +1162,13 @@ class LinePlotWidgetOps:
             zorder=0,
         )
 
-        # Set axes limits
+        # Set axes limits. Right axis scales to the max hypothesis count across
+        # the whole run so the curve fills the available range.
         ax_left.set_ylim(-1.0, 2.0)
-        ax_right.set_ylim(0, 10000)
+        max_hyp_space_size = (
+            float(np.nanmax(hyp_space_sizes)) if hyp_space_sizes.size > 0 else 1.0
+        )
+        ax_right.set_ylim(0, max(max_hyp_space_size, 1.0))
 
         # Burst locations (violet dashed lines)
         add_idx = np.flatnonzero(bursts)
@@ -1422,8 +1427,8 @@ class InteractivePlot:
     ):
         renderer_areas = [
             {"bottomleft": (0.0, 0.0), "topright": (1.0, 1.0)},
-            {"bottomleft": (0.05, 0.5), "topright": (0.49, 0.9)},
-            {"bottomleft": (0.51, 0.5), "topright": (0.95, 0.9)},
+            {"bottomleft": (0.05, 0.47), "topright": (0.49, 0.90)},
+            {"bottomleft": (0.51, 0.47), "topright": (0.95, 0.90)},
         ]
 
         self.axes_dict = {
@@ -1451,8 +1456,8 @@ class InteractivePlot:
         self._widgets["patch_path_button"].set_state("Patch Path: Off")
         self._widgets["transparency_slider"].set_state(0.0)
         self._widgets["model_button"].set_state("Pretrained Model: On")
-        self._widgets["hyp_color_button"].set_state("None")
-        self._widgets["hyp_scope_button"].set_state("Hypotheses: Off")
+        self._widgets["hyp_color_button"].set_state("Evidence")
+        self._widgets["hyp_scope_button"].set_state("Hypotheses: On")
 
         self.plotter.add_callback("KeyPress", self._on_keypress)
 
@@ -1464,11 +1469,13 @@ class InteractivePlot:
             axes=deepcopy(self.axes_dict),
             interactive=False,
             resetcam=True,
+            zoom=1.8,
         )
         self.plotter.at(MODEL_IX).show(
             axes=deepcopy(self.axes_dict),
             interactive=False,
             resetcam=True,
+            zoom=1.8,
         )
         self.plotter.at(MAIN_RENDERER_IX).show(
             camera=deepcopy(self.cam_dict),
